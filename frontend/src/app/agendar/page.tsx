@@ -852,12 +852,15 @@ export default function BookingPage() {
             const categoryServices = config.services.filter((service) => service.category === category);
             if (categoryServices.length === 0) return null;
             const meta = config.categories.find((item) => item.name === category);
+            // The icon is a category glyph for the section header only; the
+            // service cards carry their own image, so no icon is repeated
+            // here (that duplication is what produced "manicura manicura").
             return (
               <div key={category} className="px-4 mb-8">
                 <div className="flex items-center gap-3 mb-3 pl-1">
                   <div className="w-px h-4" style={{ backgroundColor: meta?.color || 'var(--accent-line)' }} />
                   <h2 className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--text-primary)' }}>
-                    {meta?.icon ? `${meta.icon} ` : ''}{categoryLabel(category, lang)}
+                    {categoryLabel(category, lang)}
                   </h2>
                 </div>
                 {categoryServices.map((service) => (

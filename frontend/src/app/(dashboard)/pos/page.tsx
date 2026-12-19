@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Search, Plus, Minus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { iconUrl } from '@/components/booking/service-icons';
 
 export default function PosPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -149,9 +150,10 @@ export default function PosPage() {
             <button
               key={c.id}
               onClick={() => setActiveCategory(c.id)}
-              className={cn('px-3 py-1.5 rounded-full text-sm whitespace-nowrap', activeCategory === c.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)]')}
+              className={cn('px-3 py-1.5 rounded-full text-sm whitespace-nowrap flex items-center gap-1.5', activeCategory === c.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)]')}
             >
-              {c.icon} {c.name}
+              {iconUrl(c.icon) && <img src={iconUrl(c.icon)!} alt="" className="h-4 w-4 object-contain" aria-hidden="true" />}
+              {c.name}
             </button>
           ))}
         </div>

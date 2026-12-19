@@ -32,13 +32,16 @@
   --ebg-image: url('/cixnails/bck.webp');
 
   --bg-app: #1c1413;
-  --bg-surface: #271d1b;
-  --bg-surface-hover: #332623;
-  --bg-surface-active: #402f2b;
-  --border-subtle: #47332f;
+  --bg-surface: #2f2320;
+  --bg-surface-hover: #3a2b27;
+  --bg-surface-active: #46322d;
+  /* Card base: one step lighter than the panel so surfaces read as separate
+     objects instead of merging into one dark mass. */
+  --bg-card: #322420;
+  --border-subtle: #51403b;
   --text-primary: #f9f0ec;
-  --text-secondary: #d6c0b7;
-  --text-disabled: #9c8279;
+  --text-secondary: #e2ccc1;
+  --text-disabled: #b39a91;
   --btn-primary-bg: #2b1b18;
   --btn-primary-text: #f0c8bd;
   --btn-primary-border: #a65a4c;
@@ -122,17 +125,19 @@
 }
 
 /* Admin surfaces consume the shadcn-style variables used by the UI kit;
-   map them onto the brand tokens so cards, inputs and nav stay on-brand. */
+   map them onto the brand tokens so cards, inputs and nav stay on-brand.
+   --card is one step lighter than the panel so cards separate from the page;
+   --muted is a touch lighter than --secondary so text stays readable. */
 .admin-root {
   --background: var(--bg-app);
   --foreground: var(--text-primary);
-  --card: var(--bg-surface);
+  --card: var(--bg-card);
   --card-foreground: var(--text-primary);
   --primary: var(--btn-primary-bg);
   --primary-foreground: var(--btn-primary-text);
   --secondary: var(--bg-surface-hover);
   --secondary-foreground: var(--text-primary);
-  --muted: var(--bg-surface-hover);
+  --muted: #3a2b27;
   --muted-foreground: var(--text-secondary);
   --accent: var(--bg-surface-active);
   --accent-foreground: var(--text-primary);
@@ -149,9 +154,8 @@
 }
 
 /* ── App canvases ────────────────────────────────────────────── */
-/* Full-screen paper: the background image covers the viewport (no tiling) in
-   both themes, so the cropped embossed logo sits on one continuous sheet. */
-.admin-root,
+/* Public booking page: full-screen paper. The image covers the viewport (no
+   tiling) so the cropped embossed logo sits on one continuous sheet. */
 .booking-frame {
   background-color: var(--bg-app);
   background-image: var(--canvas-image);
@@ -159,6 +163,17 @@
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-body), 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Admin panel: flat canvas, no paper texture. Cards and tables have to read
+   as separate objects on top of it, so the surface carries the contrast. */
+.admin-root {
+  background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: var(--font-body), 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;

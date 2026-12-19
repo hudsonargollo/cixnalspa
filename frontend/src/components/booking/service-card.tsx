@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { BookingService } from '@/lib/booking-types';
 import { durationLabel } from '@/lib/booking-utils';
 import { money, serviceCopy, categoryLabel, t, type Lang } from '@/lib/i18n';
-import { iconUrl } from '@/components/booking/service-icons';
+import { iconUrl, serviceIconKey } from '@/components/booking/service-icons';
 
 interface ServiceCardProps {
   service: BookingService;
@@ -18,7 +18,7 @@ export function ServiceCard({ service, isSelected, onToggle, lang }: ServiceCard
   const copy = serviceCopy(service.id, lang);
   const name = copy?.name ?? service.name;
   const description = copy?.description ?? service.description;
-  const thumb = service.image ?? iconUrl(service.categoryIcon);
+  const thumb = service.image ?? iconUrl(serviceIconKey(service.category, service.categoryIcon));
 
   return (
     <div
