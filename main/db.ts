@@ -698,7 +698,7 @@ function seedData(): void {
   insert('cloud_connected',      'false');
   seedBookingSettings();
 
-  const hashedPassword = bcrypt.hashSync('cixnail123', 10);
+  const hashedPassword = bcrypt.hashSync('changeme', 10);
   db.prepare(`INSERT OR IGNORE INTO users (id, name, email, password, role) VALUES (?, ?, ?, ?, ?)`).run('user-1', 'Cix Nails Artist', 'admin@cixnailartist.com', hashedPassword, 'owner');
 
   const stylistPassword = bcrypt.hashSync('stylist123', 10);
