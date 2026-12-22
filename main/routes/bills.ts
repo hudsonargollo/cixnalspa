@@ -160,4 +160,4 @@ router.post('/:id/markPrinted', (req: Request, res: Response) => {
   }
 });
 
-export const billRoutes = router;
+export const billRoutes: Router = router;

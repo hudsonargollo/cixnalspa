@@ -150,4 +150,4 @@ router.post('/appointments', (req: Request, res: Response) => {
   }
 });
 
-export const publicBookingRoutes = router;
+export const publicBookingRoutes: Router = router;

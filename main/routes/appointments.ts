@@ -236,4 +236,4 @@ router.post('/:id/check-in', (req: Request, res: Response) => {
   }
 });
 
-export const appointmentRoutes = router;
+export const appointmentRoutes: Router = router;

@@ -295,4 +295,4 @@ router.delete('/:id/image', (req: Request, res: Response) => {
   }
 });
 
-export const productRoutes = router;
+export const productRoutes: Router = router;

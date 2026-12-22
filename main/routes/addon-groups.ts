@@ -182,4 +182,4 @@ router.delete('/:groupId/addons/:addonId', (req: Request, res: Response) => {
   }
 });
 
-export const addonGroupRoutes = router;
+export const addonGroupRoutes: Router = router;

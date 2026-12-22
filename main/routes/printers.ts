@@ -161,4 +161,4 @@ router.post('/print-bill', async (req: Request, res: Response) => {
   }
 });
 
-export const printerRoutes = router;
+export const printerRoutes: Router = router;

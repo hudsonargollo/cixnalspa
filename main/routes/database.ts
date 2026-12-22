@@ -177,4 +177,4 @@ router.get('/tables', (req: Request, res: Response) => {
   }
 });
 
-export const databaseRoutes = router;
+export const databaseRoutes: Router = router;

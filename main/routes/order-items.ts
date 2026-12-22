@@ -90,4 +90,4 @@ router.patch('/:orderId/items/:itemId/restore', (req: Request, res: Response) =>
   }
 });
 
-export const orderItemRoutes = router;
+export const orderItemRoutes: Router = router;

@@ -207,4 +207,4 @@ router.post('/setup/seed', (req: Request, res: Response) => {
   }
 });
 
-export const authRoutes = router;
+export const authRoutes: Router = router;

@@ -119,4 +119,4 @@ router.delete('/:id', (req: Request, res: Response) => {
   }
 });
 
-export const categoryRoutes = router;
+export const categoryRoutes: Router = router;

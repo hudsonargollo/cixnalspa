@@ -265,4 +265,4 @@ router.patch('/:id/status', (req: Request, res: Response) => {
   }
 });
 
-export const orderRoutes = router;
+export const orderRoutes: Router = router;

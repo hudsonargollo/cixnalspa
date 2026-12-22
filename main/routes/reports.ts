@@ -113,4 +113,4 @@ router.get('/top-services', (req: Request, res: Response) => {
   }
 });
 
-export const reportRoutes = router;
+export const reportRoutes: Router = router;

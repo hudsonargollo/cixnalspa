@@ -135,4 +135,4 @@ router.delete('/:id', (req: Request, res: Response) => {
   }
 });
 
-export const branchRoutes = router;
+export const branchRoutes: Router = router;

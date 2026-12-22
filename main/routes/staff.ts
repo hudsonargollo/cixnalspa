@@ -92,4 +92,4 @@ router.delete('/:id', (req: Request, res: Response) => {
   }
 });
 
-export const staffRoutes = router;
+export const staffRoutes: Router = router;

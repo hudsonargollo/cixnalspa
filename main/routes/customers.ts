@@ -214,4 +214,4 @@ router.delete('/:id', (req: Request, res: Response) => {
   }
 });
 
-export const customerRoutes = router;
+export const customerRoutes: Router = router;

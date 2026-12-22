@@ -177,4 +177,4 @@ router.put('/:key', (req: Request, res: Response) => {
   }
 });
 
-export const settingsRoutes = router;
+export const settingsRoutes: Router = router;
