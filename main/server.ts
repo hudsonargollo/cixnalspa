@@ -6,6 +6,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { registerRoutes } from './routes';
 import { startNotificationServer } from './notification-server';
+import { resolveDataDir } from './paths';
 
 let server: http.Server | null = null;
 let app: Express;
@@ -51,6 +52,26 @@ export function startServer(): Promise<void> {
     if (frontendDir) {
       console.log(`[Server] Serving frontend from: ${frontendDir}`);
       app.use(express.static(frontendDir));
+
+      // Admin-uploaded service photos (<data dir>/uploads/). Served from the
+      // same origin as the rest of the app so no CORS is needed, but restricted
+      // to image extensions and never cached forever: editing a photo should
+      // show up on the next page load.
+      const uploadsDir = path.join(resolveDataDir(), 'uploads');
+      const IMAGE_TYPES: Record<string, string> = {
+        '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+        '.webp': 'image/webp', '.gif': 'image/gif',
+      };
+      app.use('/cixnails/uploads', (req: Request, res: Response, next: NextFunction) => {
+        const filename = path.basename(req.path);
+        const ext = path.extname(filename).toLowerCase();
+        const contentType = IMAGE_TYPES[ext];
+        if (!contentType) return res.status(404).end();
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Cache-Control', 'no-cache');
+        next();
+      }, express.static(uploadsDir));
+
       app.get(/^(?!\/api).*$/, (_req: Request, res: Response) => {
         res.sendFile(path.join(frontendDir, 'index.html'));
       });

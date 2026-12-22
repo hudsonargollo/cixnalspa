@@ -1,5 +1,17 @@
 import { getDatabase, generateAppointmentNumber, now } from '../db';
 
+/** Catalog keys are files in frontend/public/cixnails/services/<key>.webp;
+ *  admin uploads are stored under <data dir>/uploads and served from
+ *  /cixnails/uploads/<file>. Both are stored in products.image_key, so the
+ *  "uploads/" prefix tells them apart. */
+export function resolveProductImage(imageKey: string | null | undefined): string | null {
+  if (!imageKey) return null;
+  const key = imageKey.replace(/^\/+/, '').trim();
+  if (!key) return null;
+  if (key.startsWith('uploads/')) return `/cixnails/${key}`;
+  return `/cixnails/services/${key}.webp`;
+}
+
 export interface BookingSettings {
   enabled: boolean;
   openTime: string;
@@ -214,7 +226,7 @@ export function getBookingServices(): BookingService[] {
     category: p.category_name || 'Servicios',
     categoryColor: p.category_color,
     categoryIcon: p.category_icon,
-    image: p.image_key ? `/cixnails/services/${p.image_key}.webp` : null,
+    image: resolveProductImage(p.image_key),
   }));
 }
 

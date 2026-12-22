@@ -26,9 +26,12 @@
   --ebg-accent: #c9a87c;
   --ebg-ink: #3b2b21;
 
-  /* Real paper texture from imgs/bck.webp — the original file, verbatim.
+  /* Real paper texture from imgs/bck.webp — served at /cixnails/bck.webp.
      It covers the viewport (no tiling), so the cropped embossed logo-mark sits
-     on one continuous sheet. --ebg is the sampled average colour beneath it. */
+     on one continuous sheet. --ebg is the sampled average colour beneath it.
+     Re-exported with fine grain damped (~41% less pixel-to-pixel variation)
+     so white/light text never fights the speckle; the sheet's broad tone and
+     structure are unchanged. Keep imgs/bck.webp in sync with this file. */
   --ebg-image: url('/cixnails/bck.webp');
 
   --bg-app: #1c1413;
@@ -70,7 +73,7 @@
   --border-subtle: #cbb9a2;
   --text-primary: var(--ebg-ink);
   --text-secondary: #6b5445;
-  --text-disabled: #9c8571;
+  --text-disabled: #685342;
   --btn-primary-bg: #7a4038;
   --btn-primary-text: #fff3ee;
   --btn-primary-border: #7a4038;

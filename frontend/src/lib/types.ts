@@ -51,6 +51,7 @@ export interface Product {
   tax_type: 'none' | 'inclusive' | 'exclusive';
   tax_rate: number;
   cb_percent: number;
+  image_key?: string | null;
   category?: Category;
 }
 

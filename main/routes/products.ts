@@ -1,8 +1,74 @@
 import { Router, Request, Response } from 'express';
+import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
+import * as fs from 'fs';
+import * as path from 'path';
 import { getDatabase, now } from '../db';
+import { resolveDataDir } from '../paths';
+import { resolveProductImage } from '../services/booking';
 
 const router = Router();
+
+// ── Service photos ─────────────────────────────────────────────────────────
+// Admin-uploaded photos live in <data dir>/uploads/ and are served by the
+// server at /cixnails/uploads/<file>. Stored in products.image_key with an
+// "uploads/" prefix so it stays distinguishable from the shipped catalog files
+// in frontend/public/cixnails/services/<key>.webp (which have no prefix).
+
+const UPLOAD_DIR = path.join(resolveDataDir(), 'uploads');
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+// Extensions are allowlisted so the static file server can never hand out an
+// executable/SVG/HTML file from this directory (same-origin XSS).
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!EXT_BY_MIME[file.mimetype]) {
+      return cb(new Error('Formato no admitido. Usa JPG, PNG, WEBP o GIF.'));
+    }
+    cb(null, true);
+  },
+});
+
+function looksLikeImage(buffer: Buffer, mime: string): boolean {
+  const sigs: Record<string, number[]> = {
+    'image/jpeg': [0xff, 0xd8, 0xff],
+    'image/png': [0x89, 0x50, 0x4e, 0x47],
+    'image/gif': [0x47, 0x49, 0x46, 0x38],
+    'image/webp': [0x52, 0x49, 0x46, 0x46],
+  };
+  const sig = sigs[mime];
+  if (!sig) return false;
+  return sig.every((byte, i) => (buffer[i] ?? 0) === byte) && (mime !== 'image/webp' || buffer.toString('ascii', 8, 12) === 'WEBP');
+}
+
+function saveUpload(buffer: Buffer, mime: string): string {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const filename = `${uuidv4()}.${EXT_BY_MIME[mime]}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+  return `uploads/${filename}`;
+}
+
+// Deletes the stored file when the key points into our uploads dir. Catalog
+// files under frontend/public are shipped with the app and are never removed.
+function deleteStoredImage(imageKey: string | null | undefined): void {
+  if (!imageKey || !imageKey.startsWith('uploads/')) return;
+  const filename = path.basename(imageKey);
+  if (filename !== imageKey.slice('uploads/'.length)) return; // path traversal guard
+  try {
+    fs.unlinkSync(path.join(UPLOAD_DIR, filename));
+  } catch {
+    // already gone — not an error
+  }
+}
 
 router.get('/', (req: Request, res: Response) => {
   try {
@@ -177,6 +243,53 @@ router.post('/:id/stock', (req: Request, res: Response) => {
 
     db.prepare('UPDATE products SET stock_quantity = ?, updated_at = ? WHERE id = ?').run(newQuantity, now(), req.params.id);
     res.json({ product: db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id) });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/:id/image', upload.single('image'), (req: Request, res: Response) => {
+  try {
+    const file = (req as Request & { file?: { buffer: Buffer; mimetype: string } }).file;
+    if (!file) return res.status(400).json({ error: 'Se requiere una imagen (campo "image")' });
+
+    // Multer forwards fileFilter errors as a generic error; re-check the real
+    // bytes so a spoofed Content-Type can't slip through.
+    if (!looksLikeImage(file.buffer, file.mimetype)) {
+      return res.status(400).json({ error: 'El archivo no es una imagen válida' });
+    }
+
+    const db = getDatabase();
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').get(req.params.id) as any;
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+
+    const oldKey = product.image_key;
+    const key = saveUpload(file.buffer, file.mimetype);
+    db.prepare('UPDATE products SET image_key = ?, updated_at = ? WHERE id = ?').run(key, now(), req.params.id);
+
+    deleteStoredImage(oldKey); // clean up the previous upload, if any
+
+    res.json({
+      image_key: key,
+      image_url: `/cixnails/${key}`,
+      product: db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/:id/image', (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').get(req.params.id) as any;
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+
+    const oldKey = product.image_key;
+    deleteStoredImage(oldKey);
+    db.prepare('UPDATE products SET image_key = NULL, updated_at = ? WHERE id = ?').run(now(), req.params.id);
+
+    res.json({ image_key: null });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

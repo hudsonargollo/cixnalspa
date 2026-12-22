@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '@/lib/api';
 import { formatCurrency, cn } from '@/lib/utils';
 import type { Product, Category } from '@/lib/types';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
-import { Plus } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const EMPTY_FORM = {
@@ -18,26 +18,67 @@ const EMPTY_FORM = {
   tax_type: 'none', tax_rate: '0',
 };
 
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif';
+
+// Admin photos live at /cixnails/uploads/<file>, catalog photos at
+// /cixnails/services/<key>.webp. Both are resolved from products.image_key by
+// the backend (see resolveProductImage), but the admin panel builds the URL
+// locally so the table can render straight from the list response.
+function imageUrlFor(product: Product): string | null {
+  if (!product.image_key) return null;
+  const key = product.image_key.replace(/^\/+/, '');
+  return key.startsWith('uploads/') ? `/cixnails/${key}` : `/cixnails/services/${key}.webp`;
+}
+
+async function uploadImage(id: string, file: File) {
+  const data = new FormData();
+  data.append('image', file);
+  // Don't set Content-Type: the browser must add the multipart boundary.
+  return api.post(`/products/${id}/image`, data);
+}
+
 export default function ServicesPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
-
-  async function load() {
-    const [p, c] = await Promise.all([api.get('/products'), api.get('/categories')]);
-    setProducts(p.data.products);
-    setCategories(c.data.categories);
-  }
+  // Preview in the modal: a fresh file, else the image already on the record.
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const previewUrl = useRef<string | null>(null);
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+    (async () => {
+      const [p, c] = await Promise.all([api.get('/products'), api.get('/categories')]);
+      if (cancelled) return;
+      setProducts(p.data.products);
+      setCategories(c.data.categories);
+    })();
+    return () => { cancelled = true; };
   }, []);
+
+  // Revoke blob previews when the modal closes so they don't leak memory.
+  useEffect(() => {
+    if (!open && previewUrl.current) {
+      URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = null;
+    }
+  }, [open]);
+
+  function setPreview(url: string | null) {
+    if (previewUrl.current && url !== previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = url && url.startsWith('blob:') ? url : null;
+    setImagePreview(url);
+  }
 
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setPreview(null);
+    setPendingImage(null);
     setOpen(true);
   }
 
@@ -49,7 +90,26 @@ export default function ServicesPage() {
       sku: p.sku || '', stock_quantity: String(p.stock_quantity), low_stock_threshold: String(p.low_stock_threshold),
       track_inventory: p.track_inventory === 1, tax_type: p.tax_type, tax_rate: String(p.tax_rate),
     });
+    setPreview(imageUrlFor(p));
+    setPendingImage(null);
     setOpen(true);
+  }
+
+  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-picking the same file
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('La imagen pesa más de 5 MB');
+      return;
+    }
+    if (!ACCEPT.split(',').includes(file.type)) {
+      toast.error('Usa una imagen JPG, PNG, WEBP o GIF');
+      return;
+    }
+    setPendingImage(file);
+    setPreview(URL.createObjectURL(file));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -68,18 +128,69 @@ export default function ServicesPage() {
       tax_type: form.tax_type,
       tax_rate: Number(form.tax_rate) || 0,
     };
+
+    setUploading(true);
     try {
       if (editing) {
         await api.put(`/products/${editing.id}`, payload);
+        if (pendingImage) await uploadImage(editing.id, pendingImage);
         toast.success('Guardado');
       } else {
-        await api.post('/products', payload);
+        const { data } = await api.post('/products', payload);
+        const newId = data?.product?.id;
+        if (pendingImage && newId) {
+          // Photo lives in its own endpoint so the previous upload can be
+          // garbage-collected; if it fails the service is still created.
+          try {
+            await uploadImage(newId, pendingImage);
+          } catch (err: any) {
+            toast.error(`Servicio creado, pero la foto falló: ${err?.response?.data?.error || 'error'}`);
+          }
+        }
         toast.success('Creado');
       }
       setOpen(false);
+      setPendingImage(null);
+      setPreview(null);
       load();
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Error al guardar');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function load() {
+    const [p, c] = await Promise.all([api.get('/products'), api.get('/categories')]);
+    setProducts(p.data.products);
+    setCategories(c.data.categories);
+  }
+
+  async function handleUploadPhoto(p: Product) {
+    const input = document.getElementById(`photo-${p.id}`) as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      await uploadImage(p.id, file);
+      toast.success('Foto actualizada');
+      load();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'No se pudo subir la foto');
+    } finally {
+      setUploading(false);
+      if (input) input.value = '';
+    }
+  }
+
+  async function handleRemovePhoto(p: Product) {
+    if (!confirm('¿Quitar la foto de este servicio? Volverá al icono de categoría.')) return;
+    try {
+      await api.delete(`/products/${p.id}/image`);
+      toast.success('Foto removida');
+      load();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'No se pudo quitar la foto');
     }
   }
 
@@ -94,7 +205,7 @@ export default function ServicesPage() {
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-semibold">Servicios</h1>
         <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" /> Agregar
+          <ImagePlus className="h-4 w-4" /> Agregar
         </Button>
       </div>
 
@@ -102,6 +213,7 @@ export default function ServicesPage() {
         <table className="w-full text-sm">
           <thead className="bg-[var(--secondary)] text-left">
             <tr>
+              <th className="p-3">Foto</th>
               <th className="p-3">Nombre</th>
               <th className="p-3">Tipo</th>
               <th className="p-3">Categoria</th>
@@ -113,6 +225,19 @@ export default function ServicesPage() {
           <tbody>
             {products.map((p) => (
               <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--secondary)]">
+                <td className="p-3">
+                  {imageUrlFor(p) ? (
+                    <img
+                      src={imageUrlFor(p)!}
+                      alt=""
+                      loading="lazy"
+                      className="h-12 w-12 rounded-lg object-cover"
+                      onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.15'; }}
+                    />
+                  ) : (
+                    <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--secondary)] text-xs text-[var(--muted-foreground)]">—</span>
+                  )}
+                </td>
                 <td className="p-3 font-medium">{p.name}</td>
                 <td className="p-3">
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', p.kind === 'service' ? 'bg-pink-100 text-pink-800' : 'bg-green-100 text-green-800')}>
@@ -124,14 +249,34 @@ export default function ServicesPage() {
                 <td className="p-3 text-[var(--muted-foreground)]">
                   {p.kind === 'service' ? `${p.service_duration_minutes} min` : (p.track_inventory === 1 ? `Stock: ${p.stock_quantity}` : '—')}
                 </td>
-                <td className="p-3 text-right space-x-2">
-                  <button className="text-sm underline" onClick={() => openEdit(p)}>Editar</button>
-                  <button className="text-sm underline text-red-600" onClick={() => handleDelete(p.id)}>Eliminar</button>
+                <td className="p-3">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <label className="text-sm underline cursor-pointer">
+                      Foto
+                      <input
+                        id={`photo-${p.id}`}
+                        type="file"
+                        accept={ACCEPT}
+                        className="hidden"
+                        disabled={uploading}
+                        onChange={() => handleUploadPhoto(p)}
+                      />
+                    </label>
+                    <button
+                      className="text-sm underline text-red-600 disabled:opacity-40"
+                      onClick={() => handleRemovePhoto(p)}
+                      disabled={!p.image_key || uploading}
+                    >
+                      Quitar foto
+                    </button>
+                    <button className="text-sm underline" onClick={() => openEdit(p)}>Editar</button>
+                    <button className="text-sm underline text-red-600" onClick={() => handleDelete(p.id)}>Eliminar</button>
+                  </div>
                 </td>
               </tr>
             ))}
             {products.length === 0 && (
-              <tr><td colSpan={6} className="p-6 text-center text-[var(--muted-foreground)]">Nada por aqui todavia</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-[var(--muted-foreground)]">Nada por aqui todavia</td></tr>
             )}
           </tbody>
         </table>
@@ -150,6 +295,33 @@ export default function ServicesPage() {
             <Label>Nombre</Label>
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </div>
+
+          <div className="flex items-start gap-3">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--secondary)]">
+              {imagePreview ? (
+                <img src={imagePreview} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <ImagePlus className="h-6 w-6 text-[var(--muted-foreground)]" />
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5 text-xs text-[var(--muted-foreground)]">
+              <span>Foto del servicio (opcional)</span>
+              <label className="w-fit underline cursor-pointer">
+                {pendingImage ? 'Cambiar imagen' : 'Subir imagen'}
+                <input type="file" accept={ACCEPT} className="hidden" onChange={onFileChange} />
+              </label>
+              {imagePreview && (
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1 text-red-600 underline"
+                  onClick={() => { setPreview(null); setPendingImage(null); }}
+                >
+                  <X className="h-3 w-3" /> Quitar foto
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Categoria</Label>
@@ -211,7 +383,9 @@ export default function ServicesPage() {
           {form.kind === 'service' && (
             <p className="text-xs text-[var(--muted-foreground)]">Los servicios se gravan con la alicuota fija de la tienda, independientemente de este campo — ver Configuracion → Impuestos.</p>
           )}
-          <Button type="submit" className="w-full">{editing ? 'Guardar cambios' : 'Crear'}</Button>
+          <Button type="submit" className="w-full" disabled={uploading}>
+            {uploading ? 'Guardando...' : editing ? 'Guardar cambios' : 'Crear'}
+          </Button>
         </form>
       </Modal>
     </div>

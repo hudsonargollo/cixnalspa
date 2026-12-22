@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as bcrypt from 'bcryptjs';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 let db: Database.Database;
 
@@ -307,6 +307,8 @@ function runMigrations(): void {
     seedData();
   } else if (currentVersion < 2) {
     migrateToV2();
+  } else if (currentVersion < 3) {
+    migrateToV3();
   }
 
   // Normalize Bolivia market defaults on every startup. This is safe to
@@ -805,6 +807,7 @@ function seedCixCatalog(): void {
 // frontend/public/cixnails/services/<image_key>.webp — see docs/IMAGE-PROMPTS.md.
 // Keys are written with UPDATE (not INSERT OR IGNORE) so a reseed does not
 // overwrite a key the salon set by hand, but a missing key still self-heals.
+// Admin uploads replace this with "uploads/<file>" (see the /api/products/:id/image route).
 const SERVICE_IMAGE_KEYS: Record<string, string> = {
   'cix-prod-01': 'mani-gel-nude',
   'cix-prod-02': 'pedi-spa-linen',
@@ -829,6 +832,16 @@ function seedServiceImageKeys(): void {
   );
   for (const [id, key] of Object.entries(SERVICE_IMAGE_KEYS)) update.run(key, now(), id);
 }
+// v3: service photos became admin-uploadable. products.image_key may now hold
+// either a shipped catalog key (frontend/public/cixnails/services/<key>.webp)
+// or "uploads/<file>" (<data dir>/uploads/<file>, served at /cixnails/uploads/).
+// No schema change — only the version bump, so the new route is exposed on
+// existing installs without touching their data.
+function migrateToV3(): void {
+  console.log('[DB] Migrating schema v2 → v3 (admin service photo uploads)');
+  db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('schema_version', ?, ?)").run(String(SCHEMA_VERSION), now());
+}
+
 function migrateToV2(): void {
   console.log('[DB] Migrating schema v1 → v2 (appointments)');
 

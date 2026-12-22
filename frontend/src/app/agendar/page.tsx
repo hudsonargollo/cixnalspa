@@ -804,7 +804,12 @@ export default function BookingPage() {
 
         <div className="mx-4 mb-8 rounded-2xl overflow-hidden relative" style={{ height: '200px' }}>
           <img src="/cixnails/shop-2.webp" alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: 'center 35%' }} aria-hidden="true" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(to right, rgba(28,20,19,0.92) 42%, rgba(28,20,19,0.15) 100%)' }} />
+          {/* A translucent plate under the copy: the photo may show through
+              lightly, but text never sits on raw photo pixels. */}
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: 'rgba(28,20,19,0.55)', backgroundImage: 'linear-gradient(to right, rgba(28,20,19,0.94) 0%, rgba(28,20,19,0.9) 40%, rgba(28,20,19,0.72) 62%, rgba(28,20,19,0.5) 100%)' }}
+          />
           <div className="relative z-10 h-full flex flex-col items-start justify-end p-6">
             <p className="font-display text-3xl font-light leading-tight mb-1" style={{ color: '#fff' }}>
               {t('ctaTitle1', lang)}<br />{t('ctaTitle2', lang)}
