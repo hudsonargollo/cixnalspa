@@ -30,10 +30,11 @@ const EXT_BY_MIME: Record<string, string> = {
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  // Reject via cb(null, false) instead of throwing: multer treats a thrown
+  // error as a request failure and Express answers 500. A plain false lets
+  // the handler below return the correct 400.
   fileFilter: (_req, file, cb) => {
-    if (!EXT_BY_MIME[file.mimetype]) {
-      return cb(new Error('Formato no admitido. Usa JPG, PNG, WEBP o GIF.'));
-    }
+    if (!EXT_BY_MIME[file.mimetype]) return cb(null, false);
     cb(null, true);
   },
 });
@@ -251,7 +252,7 @@ router.post('/:id/stock', (req: Request, res: Response) => {
 router.post('/:id/image', upload.single('image'), (req: Request, res: Response) => {
   try {
     const file = (req as Request & { file?: { buffer: Buffer; mimetype: string } }).file;
-    if (!file) return res.status(400).json({ error: 'Se requiere una imagen (campo "image")' });
+    if (!file) return res.status(400).json({ error: 'Se requiere una imagen válida (JPG, PNG, WEBP o GIF)' });
 
     // Multer forwards fileFilter errors as a generic error; re-check the real
     // bytes so a spoofed Content-Type can't slip through.
