@@ -58,7 +58,7 @@ const GALLERY_PHOTOS = [
   '/cixnails/shop-5.webp',
 ];
 
-const FALLBACK_INSTAGRAM = 'cixnailartist';
+const FALLBACK_INSTAGRAM = 'cix_nailspa';
 const LOGO = '/cixnails/logo.webp';
 // Cropped embossed artwork (transparent paper) — featured large on the page.
 const LOGO_MARK = '/cixnails/logo-mark.webp';

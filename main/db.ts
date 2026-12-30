@@ -689,7 +689,7 @@ function seedData(): void {
   insert('address',              'Zona Equipetrol, Santa Cruz de la Sierra');
   insert('phone',                '+591 67943253');
   insert('whatsapp',             '59167943253');
-  insert('instagram',            'cixnailartist');
+  insert('instagram',            'cix_nailspa');
   insert('email',                '');
   insert('tax_registered',       'false');
   insert('gstin',                '');
@@ -899,7 +899,7 @@ function migrateToV2(): void {
     update('timezone', 'America/La_Paz');
     update('phone', '+591 67943253');
     update('whatsapp', '59167943253');
-    update('instagram', 'cixnailartist');
+    update('instagram', 'cix_nailspa');
     seedCixCatalog();
   }
 
