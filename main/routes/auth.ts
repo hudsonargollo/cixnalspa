@@ -3,9 +3,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { getDatabase, now } from '../db';
+import { JWT_SECRET } from '../auth-gate';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'cixnailartist-local-secret-change-in-production';
 const JWT_EXPIRES_IN = '24h';
 
 function buildLocalTenant(db: ReturnType<typeof getDatabase>, userRole: string) {
@@ -34,7 +34,8 @@ function resolveUser(db: ReturnType<typeof getDatabase>, identifier: string, pas
   const trimmed = (identifier || '').replace(/\D/g, '');
   const byPhone = db.prepare('SELECT * FROM users WHERE phone = ? AND is_active = 1').get(trimmed) as any;
   if (byPhone && bcrypt.compareSync(password, byPhone.password)) return byPhone;
-  return db.prepare('SELECT * FROM users WHERE email = ? AND is_active = 1').get(identifier) as any;
+  const byEmail = db.prepare('SELECT * FROM users WHERE email = ? AND is_active = 1').get(identifier) as any;
+  return byEmail && bcrypt.compareSync(password, byEmail.password) ? byEmail : null;
 }
 
 router.post('/login', (req: Request, res: Response) => {
@@ -144,6 +145,11 @@ router.get('/setup/status', (_req: Request, res: Response) => {
 
 router.post('/setup/initialize', (req: Request, res: Response) => {
   try {
+    // Open route: only for an installation with no accounts yet, otherwise
+    // anyone on the internet could create an owner or rewrite the business.
+    if ((getDatabase().prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0) {
+      return res.status(403).json({ error: 'Setup already completed' });
+    }
     const { name, phone, password, business_name } = req.body;
     if (!name || !phone || !password) return res.status(400).json({ error: 'Name, phone, and password are required' });
 
@@ -177,6 +183,11 @@ router.post('/setup/initialize', (req: Request, res: Response) => {
 
 router.post('/setup/seed', (req: Request, res: Response) => {
   try {
+    // Open route: only for an installation with no accounts yet, otherwise
+    // anyone on the internet could create an owner or rewrite the business.
+    if ((getDatabase().prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0) {
+      return res.status(403).json({ error: 'Setup already completed' });
+    }
     const { business_name } = req.body;
     const db = getDatabase();
 

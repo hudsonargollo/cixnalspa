@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import { registerRoutes } from './routes';
+import { requireStaffToken } from './auth-gate';
 import { startNotificationServer } from './notification-server';
 import { resolveDataDir } from './paths';
 
@@ -36,6 +37,8 @@ export function startServer(): Promise<void> {
 
     app.use(cors());
     app.use(express.json());
+    // Mounted app-wide so req.path keeps the /api prefix.
+    app.use(requireStaffToken);
 
     app.get('/api/health', (_req: Request, res: Response) => {
       res.json({

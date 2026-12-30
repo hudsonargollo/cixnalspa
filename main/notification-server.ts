@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Server } from 'http';
+import type { IncomingMessage, Server } from 'http';
+import { acceptStaffUpgrade } from './auth-gate';
 
 import { notify, onNotification, type Notification } from './notification';
 
@@ -26,7 +27,11 @@ export function broadcast(n: Notification): void {
 
 export function startNotificationServer(httpServer: Server): void {
   if (wss) return;
-  wss = new WebSocketServer({ server: httpServer });
+  // The feed replays appointment events (client name and phone).
+  wss = new WebSocketServer({
+    server: httpServer,
+    verifyClient: (info: { req: IncomingMessage }) => acceptStaffUpgrade(info.req),
+  });
   wss.on('connection', (ws: WebSocket) => {
     // Send the latest unseen notifications so the admin panel can react
     // immediately after a reconnect.
